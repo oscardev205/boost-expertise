@@ -1,26 +1,199 @@
+/* ============================================================
+   IMPORT TAILWIND
+   Next.js (avec l'option --tailwind) utilise Tailwind CSS v4.
+   Cette ligne unique remplace l'ancien tailwind.config.js +
+   les 3 directives @tailwind base/components/utilities des
+   versions précédentes de Tailwind.
+   ============================================================ */
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ============================================================
+   POLICE PAYANTE "KITSCH DISPLAY" (titres h1 uniquement)
+   Cette police n'est pas sur Google Fonts (contrairement à
+   Sora/Inter qu'on chargera via next/font à l'étape 4).
+   On la déclare ici en @font-face car c'est un fichier que
+   VOUS devez fournir (licence achetée chez Zetafonts).
+   Tant que le bloc reste commenté, le repli serif ci-dessous
+   est utilisé automatiquement : aucun lien cassé.
+   ============================================================ */
+/*
+@font-face {
+  font-family: 'Kitsch Display';
+  src: url('/fonts/KitschDisplay-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap; -- affiche le texte avec le repli pendant
+                          le chargement, évite un texte invisible
+}
+*/
+
+/* ============================================================
+   @theme : DÉFINITION DES TOKENS TAILWIND
+   Tailwind v4 génère automatiquement des classes utilitaires
+   à partir de ces variables. Par exemple, --color-primary ici
+   crée directement les classes bg-primary, text-primary,
+   border-primary, ring-primary... utilisables dans le JSX.
+   C'est l'équivalent moderne de "theme.extend.colors" dans
+   l'ancien tailwind.config.js.
+   ============================================================ */
+@theme {
+  /* --- Couleurs de marque --- */
+  --color-primary: #00A3C4;        /* bleu confiance : CTA, liens, accents */
+  --color-primary-dark: #0b57b0;   /* variante foncée : hover, dégradés */
+  --color-primary-light: #F4F6F8;  /* variante très claire : fonds de badges */
+  --color-accent: #00a3c0;         /* teal croissance : visibilité, résultats */
+  --color-accent-dark: #0f9488;    /* variante foncée du teal */
+
+  /* --- Neutres --- */
+  --color-ink: #0f1f38;    /* quasi-noir bleuté : texte principal, titres */
+  --color-body: #5b6b84;   /* gris bleuté : texte secondaire, paragraphes */
+  --color-mist: #e3f0fc;   /* fond plus assombri/teinté, remplace le blanc pur sur toutes les pages */
+  --color-line: #e1e8f2;   /* bordures fines, séparateurs */
+
+  /* --- Polices ---
+     Les variables --font-sora et --font-inter n'existent pas
+     encore : elles seront injectées par next/font à l'étape 4
+     (dans layout.tsx). En les référençant déjà ici, on n'aura
+     rien à retoucher dans ce fichier une fois les polices
+     branchées. */
+  --font-display: 'Kitsch Display', var(--font-sora), Georgia, serif;
+  --font-heading: var(--font-sora), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+
+  /* --- Rayons de bordure réutilisables --- */
+  --radius-card: 1rem;
+  --radius-pill: 999px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ============================================================
+   RESET DE BASE
+   Tailwind inclut déjà un reset (Preflight), mais on ajoute
+   ces deux règles qui ne sont pas couvertes par défaut.
+   ============================================================ */
+html {
+  scroll-behavior: smooth; /* défilement fluide quand on clique sur un lien "#ancre" */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  position: relative; /* nécessaire pour que ::before (position: fixed) se positionne par rapport à la fenêtre, pas au body */
+
+  /* Fond de secours tant que hero-bg.jpg n'est pas encore déposée :
+     évite un fond blanc cassé/gris en attendant. */
+  background-color: #eef2f6;
+}
+
+/*
+  ::before : pseudo-élément qui porte la photo ET le flou, complètement
+  séparé du contenu réel de la page (qui reste dans <main>, <header>...).
+  C'est la seule façon propre d'avoir un arrière-plan flou SANS flouter
+  le texte par-dessus.
+*/
+body::before {
+  content: "";
+  position: fixed; /* reste immobile pendant le scroll, comme une vraie photo de fond */
+  inset: -60px; /* déborde de 60px sur les 4 côtés : indispensable car flou(40px) éclaircit/déforme les bords de l'image, ce débordement cache ces bords abîmés hors de l'écran */
+  z-index: -1; /* passe TOUJOURS derrière tout le contenu du site */
+
+  background-image: url('/images/hero-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  filter: blur(80px); /* le flou lui-même : plus ce chiffre est élevé, plus la photo devient une tache de couleur abstraite */
+  transform: scale(1.1); /* léger zoom : compense le débordement de "inset" pour que l'image reste bien cadrée visuellement malgré les bords cachés */
+}
+
+/*
+  Voile clair par-dessus la photo floutée, pour garantir que le texte
+  (bleu marine foncé, --color-ink) reste toujours lisible, quelle que
+  soit la photo choisie. On utilise un second pseudo-élément plutôt que
+  d'ajouter cette opacité directement sur ::before, car ça permet de
+  régler le flou et la clarté indépendamment l'un de l'autre.
+*/
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(227, 240, 252, 0.40); /* voile blanc à 55% d'opacité : à ajuster selon votre photo */
+  pointer-events: none; /* garantit que ce voile ne bloque jamais les clics sur le vrai contenu */
+}
+/* ============================================================
+   ARRIÈRE-PLAN DU HERO (page d'accueil uniquement)
+   Cette classe sera posée sur la section <Hero> à l'étape 6.
+   On la définit ici, dans le design system, car elle fait
+   partie des "règles de fond" du site, pas de la logique du
+   composant.
+   ============================================================ */
+.hero-background {
+  /* On empile 3 couches, de la plus proche du texte à la plus
+     lointaine :
+     1) un voile sombre en dégradé (lisibilité du texte blanc)
+     2) VOTRE photo, si présente dans public/images/hero-bg.jpg
+     3) un repli en dégradé bleu/teal si la photo n'existe pas
+        encore (évite un fond cassé/gris en attendant) */
+  /*
+    Voile assombri : on est passé de 75%/55% à 88%/70% d'opacité.
+    On garde aussi le dégradé en diagonal (135deg) plutôt que vertical
+    (180deg) : ça assombrit un peu plus le coin haut-gauche, exactement
+    la zone où se trouve le titre et le texte, tout en laissant le
+    coin bas-droit un peu plus lumineux pour que la photo reste visible.
+  */
+  background-image:
+    linear-gradient(135deg, rgba(15, 31, 56, 0.88) 0%, rgba(15, 31, 56, 0.7) 60%, rgba(15, 31, 56, 0.88) 100%),
+    url('/images/hero-bg.jpg'),
+    linear-gradient(135deg, var(--color-primary-dark), var(--color-ink));
+  background-size: cover;       /* la photo remplit toute la zone sans être déformée */
+  background-position: center;  /* centre l'image, quel que soit le ratio de l'écran */
+  background-repeat: no-repeat;
+}
+
+/* ============================================================
+   ANIMATIONS CSS (complémentaires à Framer Motion)
+   Framer Motion (installé à l'étape 1) gérera les animations
+   pilotées par React (scroll reveal, transitions de page).
+   On garde ici uniquement les animations "ambiantes", trop
+   simples pour justifier du JavaScript.
+   ============================================================ */
+@keyframes marquee {
+  /* Fait défiler un contenu de sa position de départ (0) vers
+     la gauche sur toute sa largeur (-50%, car le contenu sera
+     dupliqué deux fois côte à côte pour un défilement infini
+     sans coupure visible — voir étape 5). */
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 25s linear infinite; /* linear = vitesse constante, infinite = boucle sans fin */
+}
+
+@keyframes pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(20, 184, 166, 0); }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2.2s ease-in-out infinite;
+}
+
+/* ============================================================
+   ACCESSIBILITÉ : RESPECT DES PRÉFÉRENCES DE MOUVEMENT
+   Certains utilisateurs désactivent les animations dans leur
+   système (sensibilité aux mouvements, vestibulaire...).
+   Cette règle coupe TOUTES les animations/transitions du site
+   si ce réglage est actif, sans qu'on ait à y penser composant
+   par composant.
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
